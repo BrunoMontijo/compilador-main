@@ -1,0 +1,5 @@
+x = 10;
+x = true;
+
+y = false;
+z = y + 1;

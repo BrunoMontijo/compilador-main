@@ -1,0 +1,24 @@
+<letra>       ::= <maiuscula> | <minuscula>
+<maiuscula>    ::= "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M"| "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z"
+<minuscula>    ::= "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | "k" | "l" | "m"| "n" | "o" | "p" | "q" | "r" | "s" | "t" | "u" | "v" | "w" | "x" | "y" | "z"
+<digito>        ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+<atribuicao> ::=  "="
+<camelCase>    ::= <palavraMin> { <inicialMai> }
+<palavraMin>    ::= <minuscula> { <minuscula> }
+<inicialMai>  ::= <maiuscula> { <minuscula> }
+
+
+<nome_funcao>     ::= <camelCase> { <digito> }
+<nome_variavel> ::= <local> | <global>
+
+
+<local> ::= <camelCase> { <digito> }
+<global> ::= <maiuscula> { <maiuscula> | <digito> |"_"}
+<integer> ::= <digito> { <digito> }
+<decimal> ::= <digito> "." <digito>
+<numericConst> ::= <integer> | <decimal>
+<terminador> ::= ";"
+
+
+
+

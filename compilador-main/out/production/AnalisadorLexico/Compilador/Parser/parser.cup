@@ -1,0 +1,280 @@
+package Compilador.Parser;
+
+import java.util.ArrayList;
+import java.util.List;
+import java_cup.runtime.*;
+import java_cup.runtime.Symbol;
+
+parser code {:
+    private final List<String> errors = new ArrayList<String>();
+
+    public List<String> getErrors() {
+        return errors;
+    }
+
+    public boolean hasErrors() {
+        return !errors.isEmpty();
+    }
+
+    public void addError(String message) {
+        errors.add(message);
+    }
+
+    private String location(Symbol s) {
+        if (s == null || s.left < 0) {
+            return "local desconhecido";
+        }
+        return "linha " + s.left + ", coluna " + s.right;
+    }
+
+    private String tokenText(Symbol s) {
+        if (s == null) {
+            return "EOF";
+        }
+        if (s.value != null) {
+            return String.valueOf(s.value);
+        }
+        switch (s.sym) {
+            case sym.IMPRIME: return "printf";
+            case sym.IF: return "if";
+            case sym.ELSE: return "else";
+            case sym.FOR: return "for";
+            case sym.MAIS: return "+";
+            case sym.MENOS: return "-";
+            case sym.MULT: return "*";
+            case sym.DIV: return "/";
+            case sym.ATRIB: return "=";
+            case sym.MAIOR_IGUAL: return ">=";
+            case sym.MENOR_IGUAL: return "<=";
+            case sym.IGUAL: return "==";
+            case sym.MAIOR: return ">";
+            case sym.MENOR: return "<";
+            case sym.EPARENT: return "(";
+            case sym.DPARENT: return ")";
+            case sym.ECHAVES: return "{";
+            case sym.DCHAVES: return "}";
+            case sym.ECOLCHETES: return "[";
+            case sym.DCOLCHETES: return "]";
+            case sym.SEMI: return ";";
+            case sym.TRUE: return "true";
+            case sym.FALSE: return "false";
+            case sym.EOF: return "EOF";
+            case sym.ERROR: return "token invalido";
+        }
+        if (s.sym >= 0 && s.sym < sym.terminalNames.length) {
+            return sym.terminalNames[s.sym];
+        }
+        return "token " + s.sym;
+    }
+
+    public void syntax_error(Symbol s) {
+        errors.add("Erro sintatico em " + location(s) + " proximo de '" + tokenText(s) + "'");
+    }
+
+    public void unrecovered_syntax_error(Symbol s) throws Exception {
+        errors.add("Erro sintatico irrecuperavel em " + location(s) + " proximo de '" + tokenText(s) + "'");
+    }
+:};
+
+terminal IMPRIME;
+terminal IF, ELSE, FOR;
+
+terminal MAIS, MENOS, MULT, DIV;
+terminal ATRIB;
+terminal MAIOR_IGUAL, MENOR_IGUAL;
+terminal IGUAL;
+terminal MAIOR, MENOR;
+
+terminal EPARENT, DPARENT;
+terminal ECHAVES, DCHAVES;
+terminal ECOLCHETES, DCOLCHETES;
+
+terminal SEMI;
+
+terminal Boolean TRUE, FALSE;
+terminal String IDENTIFICADOR;
+terminal Integer INT;
+terminal Double FLOAT;
+
+terminal ERROR;
+
+non terminal AST.Program programa;
+non terminal List lista_comandos;
+non terminal AST.Statement comando;
+non terminal AST.Block bloco;
+non terminal AST.Expression expressao;
+non terminal AST.Expression condicao;
+
+precedence left MAIS, MENOS;
+precedence left MULT, DIV;
+
+start with programa;
+
+programa ::=
+        lista_comandos:l
+        {:
+            RESULT = new AST.Program(l);
+        :}
+;
+
+lista_comandos ::=
+        lista_comandos:l comando:c
+        {:
+            if (c != null) {
+                l.add(c);
+            }
+            RESULT = l;
+        :}
+    |
+        comando:c
+        {:
+            List comandos = new ArrayList();
+            if (c != null) {
+                comandos.add(c);
+            }
+            RESULT = comandos;
+        :}
+;
+
+comando ::=
+        IDENTIFICADOR:id ATRIB expressao:e SEMI
+        {:
+            RESULT = new AST.Assignment(id, e);
+        :}
+    |
+        IMPRIME EPARENT expressao:e DPARENT SEMI
+        {:
+            RESULT = new AST.Print(e);
+        :}
+    |
+        IF EPARENT condicao:c DPARENT bloco:b
+        {:
+            RESULT = new AST.If(c, b, null);
+        :}
+    |
+        IF EPARENT condicao:c DPARENT bloco:b ELSE bloco:b2
+        {:
+            RESULT = new AST.If(c, b, b2);
+        :}
+    |
+        FOR EPARENT IDENTIFICADOR:id ATRIB expressao:e1 SEMI
+        condicao:c SEMI IDENTIFICADOR:id2 ATRIB expressao:e2
+        DPARENT bloco:b
+        {:
+            RESULT = new AST.For(
+                new AST.Assignment(id, e1),
+                c,
+                new AST.Assignment(id2, e2),
+                b
+            );
+        :}
+    |
+        ERROR SEMI
+        {:
+            addError("Erro lexico recuperado: comando ignorado ate ';'");
+            RESULT = new AST.ErrorStatement("lexico");
+        :}
+    |
+        error SEMI
+        {:
+            addError("Comando invalido recuperado: ignorado ate ';'");
+            RESULT = new AST.ErrorStatement("sintatico");
+        :}
+;
+
+bloco ::=
+        ECHAVES lista_comandos:l DCHAVES
+        {:
+            RESULT = new AST.Block(l);
+        :}
+    |
+        ECHAVES DCHAVES
+        {:
+            RESULT = new AST.Block(new ArrayList());
+        :}
+    |
+        ECHAVES error DCHAVES
+        {:
+            addError("Bloco invalido recuperado: conteudo ignorado ate '}'");
+            RESULT = new AST.Block(new ArrayList());
+        :}
+;
+
+condicao ::=
+        expressao:e1 MAIOR expressao:e2
+        {:
+            RESULT = new AST.Binary(">", e1, e2);
+        :}
+    |
+        expressao:e1 MENOR expressao:e2
+        {:
+            RESULT = new AST.Binary("<", e1, e2);
+        :}
+    |
+        expressao:e1 MAIOR_IGUAL expressao:e2
+        {:
+            RESULT = new AST.Binary(">=", e1, e2);
+        :}
+    |
+        expressao:e1 MENOR_IGUAL expressao:e2
+        {:
+            RESULT = new AST.Binary("<=", e1, e2);
+        :}
+    |
+        expressao:e1 IGUAL expressao:e2
+        {:
+            RESULT = new AST.Binary("==", e1, e2);
+        :}
+;
+
+expressao ::=
+        expressao:e1 MAIS expressao:e2
+        {:
+            RESULT = new AST.Binary("+", e1, e2);
+        :}
+    |
+        expressao:e1 MENOS expressao:e2
+        {:
+            RESULT = new AST.Binary("-", e1, e2);
+        :}
+    |
+        expressao:e1 MULT expressao:e2
+        {:
+            RESULT = new AST.Binary("*", e1, e2);
+        :}
+    |
+        expressao:e1 DIV expressao:e2
+        {:
+            RESULT = new AST.Binary("/", e1, e2);
+        :}
+    |
+        EPARENT expressao:e DPARENT
+        {:
+            RESULT = e;
+        :}
+    |
+        IDENTIFICADOR:id
+        {:
+            RESULT = new AST.Identifier(id);
+        :}
+    |
+        INT:i
+        {:
+            RESULT = new AST.Literal(i);
+        :}
+    |
+        FLOAT:f
+        {:
+            RESULT = new AST.Literal(f);
+        :}
+    |
+        TRUE:t
+        {:
+            RESULT = new AST.Literal(t);
+        :}
+    |
+        FALSE:f
+        {:
+            RESULT = new AST.Literal(f);
+        :}
+;
