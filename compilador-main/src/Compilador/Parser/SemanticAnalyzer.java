@@ -1,7 +1,5 @@
 package Compilador.Parser;
 
-import Compilador.AIConsultant;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,19 +20,12 @@ public final class SemanticAnalyzer {
         symbols.clear();
         errors.clear();
 
-
         for (AST.Statement statement : program.getStatements()) {
             analyzeStatement(statement);
         }
-        if (!errors.isEmpty()) {
-            System.out.println("\n O Analisador Semântico encontrou erros!");
-            for (String erro : errors) {
-                System.out.println("- " + erro);
-            }
 
-            String primeiroErro = errors.get(0);
-            AIConsultant.askLlama(primeiroErro);
-        }
+        // As linhas com System.out e AIConsultant.askLlama foram removidas daqui!
+        // Agora quem cuida de exibir o erro e chamar a IA é a interface FormCompilador.
     }
 
     public boolean hasErrors() {
